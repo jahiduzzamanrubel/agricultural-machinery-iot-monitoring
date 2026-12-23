@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgriFleet | Machinery Monitoring</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#17231d;background:#f3f6f3}body{margin:0}
+header{background:#173d2b;color:white;padding:22px 5vw}main{max-width:1100px;margin:28px auto;padding:0 18px}
+.note,.panel,.metric{background:white;border:1px solid #e1e8e2;border-radius:10px;padding:16px;margin-bottom:16px}
+.note{background:#fff7df}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.metric span{color:#627268;font-size:13px}.metric strong{display:block;font-size:27px;margin-top:6px}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px;border-bottom:1px solid #e8eee9;font-size:14px}
+.pill{border-radius:16px;padding:4px 8px;background:#e7f3e9;font-size:12px}.overdue,.offline{background:#fde9e7;color:#9c3028}.due_soon{background:#fff1d5;color:#865900}
+</style></head>
+<body><header><h1>AgriFleet Monitoring</h1><p>A prototype for connected agricultural machinery and preventive service.</p></header>
+<main><div class="note"><strong>Demo only:</strong> all machine readings, coordinates and service events are synthetic sample data.</div>
+<section class="metrics">
+<div class="metric"><span>Total machines</span><strong id="total">—</strong></div>
+<div class="metric"><span>Online</span><strong id="online">—</strong></div>
+<div class="metric"><span>Due soon</span><strong id="due">—</strong></div>
+<div class="metric"><span>Overdue</span><strong id="overdue">—</strong></div></section>
+<section class="panel"><h2>Fleet status</h2><div class="table-wrap"><table>
+<thead><tr><th>Machine</th><th>Type</th><th>Connectivity</th><th>Hours</th><th>Next service</th><th>Maintenance</th><th>Sample coordinates</th></tr></thead>
+<tbody id="machines"><tr><td colspan="7">Loading…</td></tr></tbody></table></div><p id="message"></p></section>
+<section class="panel"><h2>Service events</h2><div id="events">Loading…</div></section></main>
+<script>
+async function load(){
+ const message=document.getElementById('message');
+ try{
+  const [mr,er]=await Promise.all([fetch('/api/machines'),fetch('/api/service-events')]);
+  if(!mr.ok||!er.ok)throw new Error('API request failed');
+  const data=await mr.json(),events=await er.json(),machines=data.machines;
+  document.getElementById('total').textContent=machines.length;
+  document.getElementById('online').textContent=machines.filter(m=>m.status==='online').length;
+  document.getElementById('due').textContent=machines.filter(m=>m.maintenance.status==='due_soon').length;
+  document.getElementById('overdue').textContent=machines.filter(m=>m.maintenance.status==='overdue').length;
+  document.getElementById('machines').innerHTML=machines.map(m=>'<tr><td>'+m.machine_id+'</td><td>'+m.machine_type+'</td><td><span class="pill '+(m.status==='offline'?'offline':'')+'">'+m.status+'</span></td><td>'+m.engine_hours+'</td><td>'+m.maintenance.next_due_hours+' h</td><td><span class="pill '+m.maintenance.status+'">'+m.maintenance.status.replace('_',' ')+'</span></td><td>'+m.latitude.toFixed(3)+', '+m.longitude.toFixed(3)+'</td></tr>').join('');
+  document.getElementById('events').innerHTML=events.events.map(e=>'<p><strong>'+e.machine_id+'</strong>: '+e.issue+' <span class="pill">'+e.status+'</span></p>').join('')||'<p>No events.</p>';
+ }catch(e){message.textContent='Could not load data. Start the API server and refresh.'}
+}
+load();
+</script></body></html>
